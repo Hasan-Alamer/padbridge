@@ -1,0 +1,61 @@
+# Padbridge
+
+Use your PlayStation or Switch controller on Windows as an Xbox 360 or PS4 controller. Small, clean and simple.
+
+### [⬇ Download for Windows](https://github.com/Hasan-Alamer/padbridge/releases/latest/download/padbridge-ui.exe)
+
+![Two controllers with live buttons and battery, and eight controllers at once](docs/home.png)
+
+## Why Padbridge
+
+- **Fixes stick drift.** Turn the sticks once and it corrects them.
+- **Fixes L2 and R2 that press by themselves.** Choose where they start.
+- **Up to 8 controllers**, each with its battery, also next to the clock.
+- **No double presses.** It hides the real controller from games, with HidHide.
+- **One 6 MB file**, written in Rust. No .NET and nothing to install except the driver.
+
+![Stick drift, L2 and R2, buttons and the 3D motion test](docs/features.png)
+
+## What I added
+
+- Any button can be an Xbox button, a key, the mouse, a macro or a program. Press once, twice, long, or two together.
+- Every button is shown as a picture, and lights up when you press it.
+- A 3D controller that moves like your hand, to test the motion.
+- Motion for emulators such as Cemu, Dolphin and Yuzu.
+- The touchpad as a mouse, and aiming by tilting.
+- Modes that switch by themselves when a game starts.
+- English and Arabic.
+
+## Controllers
+
+| Controller | Works with |
+|---|---|
+| PS4 | Cable and Bluetooth |
+| PS5 | Cable and Bluetooth * |
+| Switch Pro | Cable and Bluetooth * |
+| PS3 | With the [DsHidMini](https://github.com/nefarius/DsHidMini) driver * |
+| Razer, Nacon, Hori and others | Cable * |
+
+\* Not tried with a real one yet. If you have one, [tell me how it goes](https://github.com/Hasan-Alamer/padbridge/issues).
+
+Games see controllers 1 to 4 as Xbox and 5 to 8 as PS4, because Windows only knows four Xbox controllers.
+
+## Start
+
+1. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest). It is needed.
+2. Install [HidHide](https://github.com/nefarius/HidHide/releases/latest). It stops double presses.
+3. Open `padbridge-ui.exe` and connect your controller.
+
+Windows may warn you the first time, because the file is not signed: **More info**, then **Run anyway**.
+
+## Build it yourself
+
+```powershell
+cargo build --release
+```
+
+## Special thanks
+
+To **[Jays2Kings](https://github.com/Jays2Kings)**, the maker of [DS4Windows](https://github.com/Jays2Kings/DS4Windows). Padbridge is new code, but its ideas began there. Thank you!
+
+Thanks also to the DS4Windows forks for their list of controllers, and to [Nefarius](https://github.com/nefarius) for ViGEmBus and HidHide.
