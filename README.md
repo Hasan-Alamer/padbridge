@@ -18,13 +18,13 @@ Use your PlayStation or Switch controller on Windows as an Xbox 360 or PS4 contr
 
 ## What I added
 
-- Any button can be an Xbox button, a key, the mouse, a macro or a program. Press once, twice, long, or two together.
-- Every button is shown as a picture, and lights up when you press it.
+- More from every button: press it twice, hold it, or press two together.
+- Buttons are pictures, and light up when you press them.
 - A 3D controller that moves like your hand, to test the motion.
 - Motion for emulators such as Cemu, Dolphin and Yuzu.
-- The touchpad as a mouse, and aiming by tilting.
-- Modes that switch by themselves when a game starts.
-- English and Arabic.
+- Arabic, besides English.
+
+What people liked in DS4Windows is here too, only simpler: the touchpad as a mouse, macros, aiming by tilting, light colours, and modes that switch with the game.
 
 ## Controllers
 
