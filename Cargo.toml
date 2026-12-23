@@ -1,6 +1,6 @@
 [package]
 name = "padbridge"
-version = "0.10.0"
+version = "0.10.1"
 edition = "2021"
 rust-version = "1.77"
 description = "Use a PS4, PS5 or Switch Pro controller as an Xbox 360 or PS4 controller on Windows"
@@ -26,6 +26,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Security_Cryptography",
+    "Win32_System_ApplicationInstallationAndServicing",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",

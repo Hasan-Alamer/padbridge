@@ -19,6 +19,7 @@ use eframe::egui::{
 use kit::*;
 use mode_list::{Entry, List, Wish};
 use modes::{default_profile, file, load, Modes, Recent};
+use padbridge::arabic::shape;
 use padbridge::autostart;
 use padbridge::bridge::{LOW_BATTERY, PS_TOUCH_OFF, XBOX_MOST};
 use padbridge::device::ON_ADAPTER;
@@ -34,7 +35,7 @@ use padbridge::setup::{self, Setup};
 use padbridge::virtual_pad::{self, NO_DRIVER};
 use picture::{Look, Place};
 use tray::Tray;
-use settings::{light, pull, Hiding, Page, World};
+use settings::{light, pull, Hiding, HIDHIDE_PAGE, Page, World};
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -307,6 +308,10 @@ struct App {
     /// Whether games cannot see the real controllers.
     hide: bool,
     hiding: Hiding,
+    /// Whether games see two controllers only because HidHide is missing.
+    unhidden: bool,
+    /// Whether to switch on again as soon as the drivers are installed again.
+    resume: bool,
     /// Whether the controllers go off together with this program.
     exit_off: bool,
     /// Whether closing the window only hides it.
@@ -336,6 +341,8 @@ impl App {
             motion_error: None,
             hide: true,
             hiding: Hiding::default(),
+            unhidden: false,
+            resume: false,
             exit_off: false,
             close_hides: false,
             tray: None,
@@ -347,6 +354,8 @@ impl App {
         self.save(Duration::ZERO);
         self.hide = self.store.as_ref().and_then(|s| s.setting(HIDE.0)).as_deref() != Some(HIDE.1);
         hide::set_known(&self.store.as_ref().and_then(|s| s.setting(modes::KNOWN)).unwrap_or_default());
+        self.hiding.installed = hide::is_installed();
+        self.unhidden = self.hide && !self.hiding.installed;
         hide::switch(self.hide);
         let modes = Modes::new(self.store.clone(), self.recent.clone());
         self.hub = Some(Hub::start(Box::new(modes), || Box::new(SmoothMouse::new(WindowsMouse))));
@@ -396,23 +405,46 @@ impl App {
 
     /// Goes on as soon as the drivers are there.
     fn see_setup(&mut self) {
+        if self.resume && !matches!(setup::now(), Setup::Loading(_) | Setup::Installing) {
+            self.resume = false;
+            self.start();
+        }
         let done = matches!(setup::now(), Setup::Done { .. });
         if done && !self.set_up {
             self.hiding.installed = hide::is_installed();
             if self.error.as_deref() == Some(NO_DRIVER) && virtual_pad::check().is_ok() {
                 self.error = None;
                 self.start();
+            } else if self.hiding.installed && self.unhidden {
+                self.unhidden = false;
+                self.hiding.failed = !hide::switch(self.hide);
             }
         }
         self.set_up = done;
+    }
+
+    /// Installs the drivers again, which cannot go while they are in use.
+    fn reinstall(&mut self) {
+        self.stop();
+        self.error = None;
+        self.resume = true;
+        setup::begin(true);
     }
 
     fn home(&mut self, ui: &mut Ui) {
         let running = self.hub.is_some() || !self.view.pads.is_empty();
         let mut head = headline(running, self.error.as_deref(), &self.view);
         let progress = setup_line(setup::now());
-        let restart = setup::now() == Setup::Done { restart: true };
-        if let (true, Some((line, _))) = (head.needs_driver || restart, &progress) {
+        // What must be seen, whatever else there is to say.
+        let news = matches!(setup::now(), Setup::Done { restart: true } | Setup::Failed) || self.resume;
+        if self.resume {
+            head.title = tr("Installing everything again", "يركّب كل شي من جديد").into();
+        }
+        let hidhide = running && self.unhidden;
+        if hidhide {
+            head.line = tr("Install HidHide, so that games do not see two controllers", "ركّب HidHide عشان اللعبة ما تشوف يدين").into();
+        }
+        if let (true, Some((line, _))) = (head.needs_driver || hidhide || news, &progress) {
             head.line = line.clone();
         }
         let p = ui.painter().clone();
@@ -420,7 +452,7 @@ impl App {
         start(&p, START, 74.0, &head.line, 16.0, false, MUTED);
         let word = if running { tr("On", "شغّال") } else { tr("Off", "متوقف") };
         end(&p, END - 110.0, 54.0, word, 19.0, true, INK);
-        if switch(ui, "power", area(END - 96.0, 28.0, 96.0, 52.0), running, GREEN).clicked() {
+        if switch(ui, "power", area(END - 96.0, 28.0, 96.0, 52.0), running, GREEN).clicked() && !self.resume {
             self.error = None;
             if running {
                 self.stop();
@@ -430,15 +462,15 @@ impl App {
         }
         let button = area(570.0, 30.0, 170.0, 48.0);
         match progress {
-            _ if !head.needs_driver => {}
+            None if !head.needs_driver && !hidhide => {}
             None => {
                 if chip(ui, "driver", button, tr("Install", "ركّب"), true).clicked() {
-                    setup::begin();
+                    setup::begin(false);
                 }
             }
             Some((_, true)) => {
                 if chip(ui, "driver", button, tr("Open the page", "افتح الصفحة"), true).clicked() {
-                    let _ = std::process::Command::new("explorer").arg(DRIVER_PAGE).spawn();
+                    let _ = std::process::Command::new("explorer").arg(if hidhide { HIDHIDE_PAGE } else { DRIVER_PAGE }).spawn();
                 }
             }
             Some(_) => {}
@@ -472,10 +504,18 @@ impl App {
                 Err(e) => self.error = Some(e),
             }
         }
-        start(&p, START + 384.0, 585.0, tr("Closing only hides it", "إذا سكّرت النافذة يبقى شغّال"), 17.0, false, INK);
-        if switch(ui, "close hides", area(START + 310.0, 569.0, 60.0, 32.0), self.close_hides, INK).clicked() {
+        start(&p, START + 334.0, 585.0, tr("Closing only hides it", "إذا سكّرت النافذة يبقى شغّال"), 17.0, false, INK);
+        if switch(ui, "close hides", area(START + 260.0, 569.0, 60.0, 32.0), self.close_hides, INK).clicked() {
             self.close_hides ^= true;
             self.set(CLOSE_HIDES, self.close_hides, "off");
+        }
+        // Not while the button at the top says the same.
+        if !head.needs_driver && !hidhide && !self.resume {
+            let hint = tr("If something stopped working. Installs ViGEmBus and HidHide again", "إذا خرب شي. يركّب ViGEmBus وHidHide من جديد");
+            let r = chip(ui, "reinstall", area(602.0, 566.0, 106.0, 38.0), tr("Reinstall", "أعد التركيب"), false);
+            if r.on_hover_text(shape(hint)).clicked() {
+                return self.reinstall();
+            }
         }
         // Always both in their own language, so that the way back can be read.
         if let Some(i) = segments(ui, "language", area(END - 200.0, 566.0, 200.0, 38.0), &["English", "عربي"], usize::from(arabic())) {
@@ -946,9 +986,13 @@ mod demo {
             pad.shared.set_status(status);
             app.view.pads.push(pad);
         }
+        app.unhidden = arg(1) > 0 && arg(2) == 9;
         if arg(1) == 0 && arg(2) > 0 {
             app.error = Some(NO_DRIVER.into());
-            setup::set([Setup::Idle, Setup::Loading(40), Setup::Installing, Setup::Done { restart: true }, Setup::Failed][(arg(2) - 1).min(4)]);
+            setup::set([Setup::Idle, Setup::Loading(40), Setup::Installing, Setup::Done { restart: true }, Setup::Failed][(arg(2) - 1) % 5]);
+            if arg(2) == 6 {
+                app.error = Some("cannot connect to the ViGEmBus driver".into());
+            }
         }
         if let Some(pad) = app.view.pads.get(arg(2).wrapping_sub(1)).cloned() {
             let mut profile = pad.shared.profile();

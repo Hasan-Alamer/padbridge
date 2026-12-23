@@ -5,11 +5,12 @@ use crate::session;
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use windows_sys::core::w;
-use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_FILE_NOT_FOUND, GENERIC_READ, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::core::{w, PCWSTR};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, GENERIC_READ, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
 };
+use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, QueryFullProcessImageNameW, PROCESS_NAME_NATIVE};
 use windows_sys::Win32::System::IO::DeviceIoControl;
 
@@ -139,10 +140,27 @@ fn remember(list: &mut Vec<String>, device: &str) {
     list.drain(..list.len().saturating_sub(MOST_KNOWN));
 }
 
-/// Whether the driver is there.
+/// Whether the driver is there, and stays.
 pub fn is_installed() -> bool {
+    is_running() && !is_leaving(w!("SYSTEM\\CurrentControlSet\\Services\\HidHide"))
+}
+
+/// Whether the driver answers, also after it was removed: Windows cannot let go of it before the
+/// computer is restarted, and a new one waits for that.
+pub fn is_running() -> bool {
     // SAFETY: only asks why opening failed; it also fails while another program has it open.
     Driver::open().is_some() || unsafe { GetLastError() } != ERROR_FILE_NOT_FOUND
+}
+
+/// Whether a driver was removed, but still runs until the computer is restarted.
+fn is_leaving(service: PCWSTR) -> bool {
+    let (mut flag, mut size) = (0u32, 4u32);
+    // SAFETY: the texts end with a zero, and the buffer is as long as is said.
+    let result = unsafe {
+        let data = (&mut flag as *mut u32).cast();
+        RegGetValueW(HKEY_LOCAL_MACHINE, service, w!("DeleteFlag"), RRF_RT_REG_DWORD, std::ptr::null_mut(), data, &mut size)
+    };
+    result == ERROR_SUCCESS && flag != 0
 }
 
 /// The program that comes with the driver, for everything else it can do.

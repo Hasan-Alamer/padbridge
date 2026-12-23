@@ -29,7 +29,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 
 /// Minutes without use.
 const IDLE: [u8; 4] = [0, 5, 10, 30];
-const HIDHIDE_PAGE: &str = "https://github.com/nefarius/HidHide/releases/latest";
+pub const HIDHIDE_PAGE: &str = "https://github.com/nefarius/HidHide/releases/latest";
 
 /// The largest dead zone here, in percent; files may have more.
 const DEADZONE: f32 = 40.0;
@@ -1284,7 +1284,7 @@ fn hiding(ui: &Ui, rows: &mut Rows, world: &mut World) {
             }
             None => {
                 if chip(ui, "get hidhide", rect, tr("Install", "ركّبه"), false).clicked() {
-                    setup::begin();
+                    setup::begin(false);
                 }
             }
         }

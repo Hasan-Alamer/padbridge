@@ -50,6 +50,8 @@ Windows only knows four Xbox controllers. So games see 1 to 4 as Xbox and 5 to 8
 
 Windows may warn you the first time, because the file is not signed: **More info**, then **Run anyway**.
 
+If something stops working later, press **Reinstall** at the bottom of the first page.
+
 ## With Steam
 
 Steam can read the controller too, and then every press may come twice. To avoid that:
