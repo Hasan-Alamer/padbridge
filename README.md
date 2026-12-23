@@ -12,7 +12,7 @@ Use your PlayStation or Switch controller on Windows as an Xbox 360 or PS4 contr
 - **Fixes L2 and R2 that press by themselves.** Choose where they start.
 - **Up to 8 controllers**, each with its battery, also next to the clock.
 - **No double presses.** It hides the real controller from games, with HidHide.
-- **One 6 MB file**, written in Rust. No .NET and nothing to install except the driver.
+- **One 6 MB file**, written in Rust. No .NET, and nothing else to download.
 
 ![Stick drift, L2 and R2, buttons and the 3D motion test](docs/features.png)
 
@@ -42,9 +42,9 @@ Games see controllers 1 to 4 as Xbox and 5 to 8 as PS4, because Windows only kno
 
 ## Start
 
-1. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest). It is needed.
-2. Install [HidHide](https://github.com/nefarius/HidHide/releases/latest). It stops double presses.
-3. Open `padbridge-ui.exe` and connect your controller.
+1. Download it, open it and press **Install**. It gets the two free drivers it needs by itself, [ViGEmBus](https://github.com/nefarius/ViGEmBus) and [HidHide](https://github.com/nefarius/HidHide).
+2. Restart the computer once if it says so.
+3. Connect your controller.
 
 Windows may warn you the first time, because the file is not signed: **More info**, then **Run anyway**.
 

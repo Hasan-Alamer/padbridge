@@ -30,7 +30,8 @@ use padbridge::smooth::SmoothMouse;
 use padbridge::profile::{Profile, Store, Target};
 use padbridge::profile::When;
 use padbridge::report::{Battery, Button, Connection, Model, State};
-use padbridge::virtual_pad::NO_DRIVER;
+use padbridge::setup::{self, Setup};
+use padbridge::virtual_pad::{self, NO_DRIVER};
 use picture::{Look, Place};
 use tray::Tray;
 use settings::{light, pull, Hiding, Page, World};
@@ -63,6 +64,13 @@ const CLOSE_HIDES: (&str, &str) = ("close-hides", "on");
 const GOODBYE: Duration = Duration::from_millis(400);
 
 fn main() -> eframe::Result {
+    // The second half of installing the drivers, as an administrator.
+    let args: Vec<String> = std::env::args().collect();
+    if let [_, what, folder] = args.as_slice() {
+        if what == setup::INSTALL {
+            std::process::exit(setup::install(folder));
+        }
+    }
     // Made-up controllers disturb nobody, and nobody them.
     let made_up = cfg!(debug_assertions) && std::env::args().any(|a| a == "--demo");
     let instance = Instance::acquire();
@@ -223,8 +231,8 @@ fn headline(running: bool, error: Option<&str>, view: &View) -> Headline {
     let say = |title: &str, line: &str| Headline { title: title.into(), line: line.into(), needs_driver: false };
     if let Some(error) = error {
         if error == NO_DRIVER {
-            let line = tr("Install ViGEmBus from its official page, then switch on again", "نزّل ViGEmBus من صفحته الرسمية وثبّته، ثم شغّل المفتاح");
-            return Headline { needs_driver: true, ..say(tr("One program is missing", "ناقصك برنامج واحد"), line) };
+            let line = tr("Press Install and say yes. It adds ViGEmBus and HidHide", "اضغط ركّب ووافق. يضيف ViGEmBus وHidHide");
+            return Headline { needs_driver: true, ..say(tr("One step left", "باقي خطوة وحدة"), line) };
         }
         return say(tr("Something went wrong. Switch on again", "صار خطأ، شغّل المفتاح من جديد"), error);
     }
@@ -245,6 +253,20 @@ fn headline(running: bool, error: Option<&str>, view: &View) -> Headline {
         n if arabic() => say(&if n == 2 { "يدين جاهزة".into() } else { format!("{n} أيدي جاهزة") }, line),
         n => say(&format!("{n} controllers ready"), line),
     }
+}
+
+/// What to say while the drivers are being installed, and whether that failed.
+fn setup_line(setup: Setup) -> Option<(String, bool)> {
+    let line = match setup {
+        Setup::Idle => return None,
+        Setup::Loading(percent) if arabic() => format!("يحمّل {percent}%"),
+        Setup::Loading(percent) => format!("Downloading {percent}%"),
+        Setup::Installing => tr("Installing. Say yes if Windows asks", "يركّب. وافق إذا سألك ويندوز").into(),
+        Setup::Done { restart: true } => tr("Installed. Restart the computer once", "تركّب. أعد تشغيل الجهاز مرة وحدة").into(),
+        Setup::Done { restart: false } => return None,
+        Setup::Failed => return Some((tr("Did not work. Get it from its official page", "ما ضبط. نزّله من صفحته الرسمية").into(), true)),
+    };
+    Some((line, false))
 }
 
 /// Gives another mode what must be the same in all of them, after one was changed.
@@ -284,6 +306,8 @@ struct App {
     /// Whether closing the window only hides it.
     close_hides: bool,
     tray: Option<Tray>,
+    /// Whether it was noticed that the drivers were installed.
+    set_up: bool,
 }
 
 impl App {
@@ -309,6 +333,7 @@ impl App {
             exit_off: false,
             close_hides: false,
             tray: None,
+            set_up: false,
         }
     }
 
@@ -363,9 +388,27 @@ impl App {
         });
     }
 
+    /// Goes on as soon as the drivers are there.
+    fn see_setup(&mut self) {
+        let done = matches!(setup::now(), Setup::Done { .. });
+        if done && !self.set_up {
+            self.hiding.installed = hide::is_installed();
+            if self.error.as_deref() == Some(NO_DRIVER) && virtual_pad::check().is_ok() {
+                self.error = None;
+                self.start();
+            }
+        }
+        self.set_up = done;
+    }
+
     fn home(&mut self, ui: &mut Ui) {
         let running = self.hub.is_some() || !self.view.pads.is_empty();
-        let head = headline(running, self.error.as_deref(), &self.view);
+        let mut head = headline(running, self.error.as_deref(), &self.view);
+        let progress = setup_line(setup::now());
+        let restart = setup::now() == Setup::Done { restart: true };
+        if let (true, Some((line, _))) = (head.needs_driver || restart, &progress) {
+            head.line = line.clone();
+        }
         let p = ui.painter().clone();
         start(&p, START, 40.0, &head.title, 28.0, true, INK);
         start(&p, START, 74.0, &head.line, 16.0, false, MUTED);
@@ -379,8 +422,20 @@ impl App {
                 self.start();
             }
         }
-        if head.needs_driver && chip(ui, "driver", area(570.0, 30.0, 170.0, 48.0), tr("Open the page", "افتح الصفحة"), true).clicked() {
-            let _ = std::process::Command::new("explorer").arg(DRIVER_PAGE).spawn();
+        let button = area(570.0, 30.0, 170.0, 48.0);
+        match progress {
+            _ if !head.needs_driver => {}
+            None => {
+                if chip(ui, "driver", button, tr("Install", "ركّب"), true).clicked() {
+                    setup::begin();
+                }
+            }
+            Some((_, true)) => {
+                if chip(ui, "driver", button, tr("Open the page", "افتح الصفحة"), true).clicked() {
+                    let _ = std::process::Command::new("explorer").arg(DRIVER_PAGE).spawn();
+                }
+            }
+            Some(_) => {}
         }
         p.hline(0.0..=SIZE.x, 104.0, Stroke::new(1.0, LINE));
 
@@ -687,6 +742,7 @@ impl eframe::App for App {
                 self.error = Some(e);
             }
         }
+        self.see_setup();
         self.show(ctx);
         if ctx.input(|i| i.viewport().close_requested()) && self.close_hides && self.tray.is_some() && !tray::is_leaving() {
             // The icon next to the clock brings it back.
@@ -883,6 +939,10 @@ mod demo {
             status.weak_signal = i == 2;
             pad.shared.set_status(status);
             app.view.pads.push(pad);
+        }
+        if arg(1) == 0 && arg(2) > 0 {
+            app.error = Some(NO_DRIVER.into());
+            setup::set([Setup::Idle, Setup::Loading(40), Setup::Installing, Setup::Done { restart: true }, Setup::Failed][(arg(2) - 1).min(4)]);
         }
         if let Some(pad) = app.view.pads.get(arg(2).wrapping_sub(1)).cloned() {
             let mut profile = pad.shared.profile();

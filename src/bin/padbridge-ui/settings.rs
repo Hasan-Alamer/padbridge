@@ -19,6 +19,7 @@ use padbridge::macros::{self, Recording, Step};
 use padbridge::open;
 use padbridge::profile::{Feel, GyroMode, Kind, Press, Profile, Response, StickUse, Store, Target, When};
 use padbridge::report::{Battery, Button, Buttons, Connection, Model, State};
+use padbridge::setup;
 use padbridge::sticks::Test;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::OnceLock;
@@ -1271,10 +1272,21 @@ fn hiding(ui: &Ui, rows: &mut Rows, world: &mut World) {
     let title = tr("Hide the real controller", "إخفاء اليد الأصلية");
     let open = |what: String| thread::spawn(move || open::open(&what));
     if !world.hiding.installed {
+        let progress = crate::setup_line(setup::now());
         let why = tr("Then games do not see two. This needs the free program HidHide", "عشان اللعبة ما تشوف يدين. يحتاج برنامج HidHide المجاني");
-        let rect = rows.control(title, why, 140.0);
-        if chip(ui, "get hidhide", rect, tr("Get it", "نزّله"), false).clicked() {
-            open(HIDHIDE_PAGE.into());
+        let rect = rows.control(title, progress.as_ref().map_or(why, |(line, _)| line), 140.0);
+        match progress {
+            Some((_, false)) => {}
+            Some((_, true)) => {
+                if chip(ui, "get hidhide", rect, tr("Open the page", "افتح الصفحة"), false).clicked() {
+                    open(HIDHIDE_PAGE.into());
+                }
+            }
+            None => {
+                if chip(ui, "get hidhide", rect, tr("Install", "ركّبه"), false).clicked() {
+                    setup::begin();
+                }
+            }
         }
         return;
     }

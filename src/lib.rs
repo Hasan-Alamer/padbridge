@@ -21,6 +21,7 @@ pub mod priority;
 pub mod profile;
 pub mod report;
 pub mod session;
+pub mod setup;
 pub mod smooth;
 pub mod sticks;
 pub mod switch;
