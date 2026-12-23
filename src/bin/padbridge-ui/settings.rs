@@ -1339,7 +1339,7 @@ fn more(ui: &Ui, rows: &mut Rows, pad: &Pad, page: &mut Page, profile: &mut Prof
 
     let all = [(Kind::Xbox, "Xbox"), (Kind::Ps4, "PS4"), (Kind::None, tr("Nothing", "ولا شي"))];
     let why = if pad.number > XBOX_MOST {
-        tr("Windows only knows 4 Xbox controllers, so this one is PS4 for games", "ويندوز يعرف 4 أيدي Xbox بس، فهذي تنشاف PS4")
+        tr("PS4, because Windows only knows 4 Xbox ones. For Xbox, give it number 1 to 4 below", "PS4، لأن ويندوز يعرف 4 أيدي Xbox بس. تبيها Xbox؟ عطها رقم من 1 إلى 4 تحت")
     } else {
         tr("Xbox is best, also with Steam. PS4 for PlayStation buttons or motion", "Xbox أحسن شي، ومع ستيم بعد. PS4 لأزرار بلايستيشن أو الحركة")
     };

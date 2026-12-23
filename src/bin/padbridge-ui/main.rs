@@ -20,14 +20,14 @@ use kit::*;
 use mode_list::{Entry, List, Wish};
 use modes::{default_profile, file, load, Modes, Recent};
 use padbridge::autostart;
-use padbridge::bridge::{LOW_BATTERY, PS_TOUCH_OFF};
+use padbridge::bridge::{LOW_BATTERY, PS_TOUCH_OFF, XBOX_MOST};
 use padbridge::device::ON_ADAPTER;
 use padbridge::hide;
 use padbridge::hub::{Hub, Pad, View};
 use padbridge::instance::Instance;
 use padbridge::mouse::WindowsMouse;
 use padbridge::smooth::SmoothMouse;
-use padbridge::profile::{Profile, Store, Target};
+use padbridge::profile::{Kind, Profile, Store, Target};
 use padbridge::profile::When;
 use padbridge::report::{Battery, Button, Connection, Model, State};
 use padbridge::setup::{self, Setup};
@@ -216,7 +216,9 @@ fn condition(pad: &Pad) -> (String, bool) {
         Connection::Usb => tr("Cable", "بالكيبل"),
         Connection::Bluetooth => tr("Bluetooth", "بالبلوتوث"),
     };
-    (line.into(), false)
+    // The places for Xbox controllers were taken.
+    let other = pad.shared.profile().seen_as == Kind::Xbox && pad.number > XBOX_MOST;
+    (if other { format!("{line} · PS4") } else { line.into() }, false)
 }
 
 /// The one thing the user should know now, and how to fix it if it is a problem.
@@ -239,7 +241,11 @@ fn headline(running: bool, error: Option<&str>, view: &View) -> Headline {
     if !running {
         return say(tr("Off", "متوقف"), tr("Controllers work as normal PlayStation controllers now", "الأيدي تشتغل الحين كأيدي PlayStation عادية"));
     }
-    let line = tr("Click a controller for its settings", "اضغط على مربع اليد لكل إعداداتها");
+    let line = if view.pads.iter().any(|p| p.number > XBOX_MOST && p.shared.profile().seen_as == Kind::Xbox) {
+        tr("Xbox-only games see 1 to 4. You can change the numbers in the settings", "ألعاب Xbox بس تشوف من 1 إلى 4. تقدر تغيّر الأرقام من الإعدادات")
+    } else {
+        tr("Click a controller for its settings", "اضغط على مربع اليد لكل إعداداتها")
+    };
     match view.pads.iter().filter(|p| p.shared.status().controller.is_some()).count() {
         0 if view.blocked => say(
             tr("Another program is using the controller", "فيه برنامج ثاني يستخدم اليد"),
@@ -1061,6 +1067,11 @@ mod tests {
         assert_eq!(title(true, None, &none), "Connect a controller");
         assert_eq!(title(true, None, &View { blocked: true, ..none.clone() }), "Another program is using the controller");
         assert!(headline(false, Some(NO_DRIVER), &none).needs_driver);
+        // Whoever has more than four must know that some games do not see all of them.
+        let five = |number| View { pads: vec![pad(1, "PS4", Model::DualShock4), pad(number, "PS4", Model::DualShock4)], ..View::default() };
+        assert!(headline(true, None, &five(5)).line.contains("1 to 4") && !headline(true, None, &five(4)).line.contains("1 to 4"));
+        assert_eq!(condition(&pad(5, "PS4", Model::DualShock4)).0, "Bluetooth · PS4");
+        assert_eq!(condition(&pad(4, "PS4", Model::DualShock4)).0, "Bluetooth");
         assert!(!headline(false, Some("other"), &none).needs_driver);
         let view = View { pads: vec![pad(1, "PS4", Model::DualShock4), pad(2, "PS5", Model::DualSense)], ..none };
         assert_eq!(title(true, None, &view), "2 controllers ready");

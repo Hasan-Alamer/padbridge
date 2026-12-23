@@ -38,7 +38,9 @@ What people liked in DS4Windows is here too, only simpler: the touchpad as a mou
 
 \* Not tried with a real one yet. If you have one, [tell me how it goes](https://github.com/Hasan-Alamer/padbridge/issues).
 
-Games see controllers 1 to 4 as Xbox and 5 to 8 as PS4, because Windows only knows four Xbox controllers.
+### More than 4 controllers
+
+Windows only knows four Xbox controllers. So games see 1 to 4 as Xbox and 5 to 8 as PS4, and **a game that only supports Xbox sees just the first four**. To choose which four, open a controller's settings, **Games & more**, and change its number.
 
 ## Start
 
@@ -47,6 +49,14 @@ Games see controllers 1 to 4 as Xbox and 5 to 8 as PS4, because Windows only kno
 3. Connect your controller.
 
 Windows may warn you the first time, because the file is not signed: **More info**, then **Run anyway**.
+
+## With Steam
+
+Steam can read the controller too, and then every press may come twice. To avoid that:
+
+- Open Padbridge **before** Steam. The easiest way is to turn on **Start with Windows**.
+- Keep **Games see it as** on **Xbox**, not PS4.
+- Still twice? Close Steam completely, reconnect the controller, and open Steam again.
 
 ## Build it yourself
 
